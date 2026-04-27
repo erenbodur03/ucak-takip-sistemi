@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Uçak Takip Radarı - Pro Versiyon</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        #map { 
+            height: 100vh; 
+            width: 100%; 
+            background-color: #e5e5e5; /* Harita yüklenirken arka plan rengi */
+        }
+        body { margin: 0; padding: 0; }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+
+    <script>
+        // 1. Haritayı Başlat (Daha sade ve uçakları gösteren bir tema seçtik)
+        var map = L.map('map').setView([39.0, 35.0], 6);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap'
+        }).addTo(map);
+
+        // 2. İKONU BÜYÜTME VE BELİRGİNLEŞTİRME
+        // Siyah, net bir uçak ikonu seçtik ve boyutunu 50 yaptık (Bayağı büyük)
+        var ucakIkonu = L.icon({
+            iconUrl: 'https://cdn-icons-png.flaticon.com/512/619/619043.png',
+            iconSize: [50, 50], 
+            iconAnchor: [25, 25],
+            popupAnchor: [0, -20]
+        });
+
+        var markers = {}; // Haritadaki uçakları takip etmek için sözlük
+
+        // 3. Sunucuya (Flask) Bağlan
+        var socket = io();
+
+        socket.on('yeni_ucak', function(msg) {
+            var ucak = JSON.parse(msg);
+            
+            // Eğer uçak zaten haritadaysa sadece konumunu güncelle
+            if (markers[ucak.kod]) {
+                markers[ucak.kod].setLatLng([ucak.enlem, ucak.boylam]);
+                // Popup içeriğini de canlı güncelle
+                markers[ucak.kod].setPopupContent(
+                    "<b>Uçuş:</b> " + ucak.kod + "<br>" +
+                    "<b>Hız:</b> " + ucak.hiz + " m/s"
+                );
+            } else {
+                // Uçak yeniyse büyük ikonla haritaya ekle
+                markers[ucak.kod] = L.marker([ucak.enlem, ucak.boylam], {icon: ucakIkonu})
+                    .addTo(map)
+                    .bindPopup("<b>Uçuş:</b> " + ucak.kod + "<br><b>Hız:</b> " + ucak.hiz + " m/s");
+            }
+        });
+
+        // Bağlantı durumunu konsola yazdır (Hata ayıklamak için)
+        socket.on('connect', function() {
+            console.log('Sunucuya bağlandım, veriler bekleniyor...');
+        });
+    </script>
+</body>
+</html>
